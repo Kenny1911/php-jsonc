@@ -15,6 +15,7 @@ use Testo\Test;
 final class JsoncCleanerTest
 {
     #[DataProvider('dataClean')]
+    #[DataProvider('dataComplexClean')]
     public function clean(string $jsonc, string $expected): void
     {
         Assert::same(JsoncCleaner::clean($jsonc), $expected);
@@ -81,6 +82,242 @@ final class JsoncCleanerTest
         yield 'comments and trailing commas together' => [
             "{\n  // comment\n  \"a\": 1, // another comment\n  \"b\": [\n    2,\n    3,\n  ],\n}",
             "{\n  \"a\": 1,\n  \"b\": [\n    2,\n    3]}",
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function dataComplexClean(): iterable
+    {
+        yield 'tsconfig-like config' => [
+            <<<'JSONC'
+                {
+                  // Compiler options
+                  "compilerOptions": {
+                    "target": "ES2022", // modern target
+                    "strict": true, /* enable strict type checking */
+                    "paths": {
+                      "@app": ["./src/app",], // path mapping
+                    },
+                  },
+                  "include": ["src", "tests",],
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "compilerOptions": {
+                    "target": "ES2022",
+                    "strict": true, 
+                    "paths": {
+                      "@app": ["./src/app"]}},
+                  "include": ["src", "tests"]}
+                JSON,
+                        ];
+
+        yield 'comments in unusual positions' => [
+            <<<'JSONC'
+                {
+                  "a" /* key comment */ : /* value comment */ 1,
+                  "b" /* trailing */ : [
+                    /* first */ 1 /* after */,
+                    2 // second
+                  ],
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "a"  :  1,
+                  "b"  : [
+                     1 ,
+                    2
+                  ]}
+                JSON,
+        ];
+
+        yield 'JSON-like content inside block comment' => [
+            <<<'JSONC'
+                {
+                  /*
+                   * Example:
+                   * { "ignored": [1, 2,], } // not code
+                   */
+                  "value": true,
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  
+                  "value": true}
+                JSON,
+        ];
+
+        yield 'multiple comment sections' => [
+            <<<'JSONC'
+                // header
+                //
+                /* block */
+                {
+                  // section
+                  "emptyObject": {},
+                  "emptyArray": [], // empty
+                }
+                JSONC,
+            <<<'JSON'
+                
+                
+                {
+                  "emptyObject": {},
+                  "emptyArray": []}
+                JSON,
+        ];
+
+        yield 'nested matrices and maps with trailing commas' => [
+            <<<'JSONC'
+                {
+                  "matrix": [
+                    [1, 2,],
+                    [3, 4,],
+                  ],
+                  "map": {
+                    "x": {"y": [true, false,],},
+                  },
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "matrix": [
+                    [1, 2],
+                    [3, 4]],
+                  "map": {
+                    "x": {"y": [true, false]}}}
+                JSON,
+        ];
+
+        yield 'unicode and escaped characters' => [
+            <<<'JSONC'
+                {
+                  // Комментарий на русском
+                  "greeting": "Привет, мир",
+                  "emoji": "🚀",
+                  "escaped": "quote: \" slash: \\",
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "greeting": "Привет, мир",
+                  "emoji": "🚀",
+                  "escaped": "quote: \" slash: \\"}
+                JSON,
+        ];
+
+        yield 'single slashes inside strings are preserved' => [
+            <<<'JSONC'
+                {
+                  "fraction": "1/2",
+                  "path": "src/JsoncCleaner.php",
+                  "mixed": "a/b/c"
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "fraction": "1/2",
+                  "path": "src/JsoncCleaner.php",
+                  "mixed": "a/b/c"
+                }
+                JSON,
+        ];
+
+        yield 'whitespace around comments and commas' => [
+            <<<'JSONC'
+                {
+                  "a":"x"    // lots spaces before comment
+                  ,
+                  /* before key */ "b": 2,
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "a":"x"
+                  ,
+                   "b": 2}
+                JSON,
+        ];
+
+        yield 'empty and banner-like block comments' => [
+            <<<'JSONC'
+                {
+                  /**/
+                  "a": 1,
+                  /***/
+                  "b": [
+                    1,
+                    /* inline */ 2,
+                  ]
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  
+                  "a": 1,
+                  
+                  "b": [
+                    1,
+                     2]
+                }
+                JSON,
+        ];
+
+        yield 'commented out last array element' => [
+            <<<'JSONC'
+                [
+                  1,
+                  // last commented element
+                ]
+                JSONC,
+            <<<'JSON'
+                [
+                  1]
+                JSON,
+        ];
+
+        yield 'deeply nested structure' => [
+            <<<'JSONC'
+                {"level1":{"level2":[{"level3":[
+                  // deep value
+                  1,
+                  /* trailing */ 2,
+                ]}]}}
+                JSONC,
+            <<<'JSON'
+                {"level1":{"level2":[{"level3":[
+                  1,
+                   2]}]}}
+                JSON,
+        ];
+
+        yield 'comments and trailing comma inside nested config' => [
+            <<<'JSONC'
+                {
+                  "server": {
+                    "host": "localhost", // hostname
+                    "ports": [8080, 8443,], /* listening ports */
+                    "tls": {
+                      "enabled": true,
+                    },
+                  },
+                  "features": ["a", "b",],
+                }
+                JSONC,
+            <<<'JSON'
+                {
+                  "server": {
+                    "host": "localhost",
+                    "ports": [8080, 8443], 
+                    "tls": {
+                      "enabled": true}},
+                  "features": ["a", "b"]}
+                JSON,
         ];
     }
 }
