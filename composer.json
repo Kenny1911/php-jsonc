@@ -45,6 +45,7 @@
     },
     "require": {
         "php": "^8.2",
+        "ext-json": "*",
         "symfony/polyfill-php83": "^1.0"
     },
     "require-dev": {
