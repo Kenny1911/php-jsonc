@@ -42,7 +42,8 @@
         }
     },
     "require": {
-        "php": "^8.2"
+        "php": "^8.2",
+        "symfony/polyfill-php83": "^1.0"
     },
     "require-dev": {
         "testo/testo": "^0.10"
