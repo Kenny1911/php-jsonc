@@ -1,0 +1,7 @@
+# Export only library sources and documentation (whitelist)
+* export-ignore
+/composer.json -export-ignore
+/README.md -export-ignore
+/README-RU.md -export-ignore
+/src -export-ignore
+/src/** -export-ignore
