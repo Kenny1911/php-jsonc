@@ -16,6 +16,7 @@ final class JsoncCleanerTest
 {
     #[DataProvider('dataClean')]
     #[DataProvider('dataComplexClean')]
+    #[DataProvider('dataInvalidClean')]
     public function clean(string $jsonc, string $expected): void
     {
         Assert::same(JsoncCleaner::clean($jsonc), $expected);
@@ -113,7 +114,7 @@ final class JsoncCleanerTest
                       "@app": ["./src/app"]}},
                   "include": ["src", "tests"]}
                 JSON,
-                        ];
+        ];
 
         yield 'comments in unusual positions' => [
             <<<'JSONC'
@@ -317,6 +318,131 @@ final class JsoncCleanerTest
                     "tls": {
                       "enabled": true}},
                   "features": ["a", "b"]}
+                JSON,
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function dataInvalidClean(): iterable
+    {
+        $missingClosingBrace = <<<'JSONC'
+            {
+              "a": 1
+            JSONC;
+        yield 'missing closing brace' => [$missingClosingBrace, $missingClosingBrace];
+
+        $missingValue = <<<'JSONC'
+            {
+              "a":
+            }
+            JSONC;
+        yield 'missing value' => [$missingValue, $missingValue];
+
+        $unclosedBlockComment = <<<'JSONC'
+            {
+              /* comment never ends
+              "a": 1
+            }
+            JSONC;
+        yield 'unclosed block comment' => [$unclosedBlockComment, $unclosedBlockComment];
+
+        $unclosedString = <<<'JSONC'
+            {
+              "a": "unterminated
+            }
+            JSONC;
+        yield 'unclosed string' => [$unclosedString, $unclosedString];
+
+        $unquotedKey = <<<'JSONC'
+            {
+              a: 1
+            }
+            JSONC;
+        yield 'unquoted key' => [$unquotedKey, $unquotedKey];
+
+        $doubleCommaInArray = <<<'JSONC'
+            [1,, 2]
+            JSONC;
+        yield 'double comma in array' => [$doubleCommaInArray, $doubleCommaInArray];
+
+        $leadingComma = <<<'JSONC'
+            [,1]
+            JSONC;
+        yield 'leading comma' => [$leadingComma, $leadingComma];
+
+        $invalidLiterals = <<<'JSONC'
+            {
+              "a": NaN,
+              "b": undefined
+            }
+            JSONC;
+        yield 'invalid literals' => [$invalidLiterals, $invalidLiterals];
+
+        $singleQuotes = <<<'JSONC'
+            {'a': 1}
+            JSONC;
+        yield 'single quotes' => [$singleQuotes, $singleQuotes];
+
+        $garbageAfterObject = <<<'JSONC'
+            {"a": 1}
+            garbage
+            JSONC;
+        yield 'garbage after object' => [$garbageAfterObject, $garbageAfterObject];
+
+        $mismatchedBrackets = <<<'JSONC'
+            [1, 2}
+            JSONC;
+        yield 'mismatched brackets' => [$mismatchedBrackets, $mismatchedBrackets];
+
+        $straySlash = <<<'JSONC'
+            {
+              "a": 1 / 2
+            }
+            JSONC;
+        yield 'stray slash' => [$straySlash, $straySlash];
+
+        $extraClosingBrace = <<<'JSONC'
+            {"a": 1}}
+            JSONC;
+        yield 'extra closing brace' => [$extraClosingBrace, $extraClosingBrace];
+
+        yield 'double trailing comma leaves invalid comma' => [
+            <<<'JSONC'
+                [1,,]
+                JSONC,
+            <<<'JSON'
+                [1,]
+                JSON,
+        ];
+
+        yield 'double trailing comma in object leaves invalid comma' => [
+            <<<'JSONC'
+                {"a": 1,,}
+                JSONC,
+            <<<'JSON'
+                {"a": 1,}
+                JSON,
+        ];
+
+        yield 'comment inside unterminated object' => [
+            <<<'JSONC'
+                {
+                  "a": 1 // comment
+                JSONC,
+            <<<'JSON'
+                {
+                  "a": 1
+                JSON,
+        ];
+
+        yield 'comment-only input leaves whitespace' => [
+            <<<'JSONC'
+                // only a comment
+                JSONC,
+            <<<'JSON'
+
                 JSON,
         ];
     }
