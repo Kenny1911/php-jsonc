@@ -1,5 +1,6 @@
 {
     "name": "kenny1911/jsonc",
+    "description": "Simple JSONC decoder and validator built on PHP's native JSON functions",
     "type": "library",
     "license": "MIT",
     "authors": [
